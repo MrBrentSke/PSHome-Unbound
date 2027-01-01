@@ -23,6 +23,8 @@ it can't start without it. The launcher checks this.
 3. Click **Build game**. Your PC now builds the game from your own copy. This happens once and takes between ten minutes and an hour.
 4. Click **Play**. The first time, the launcher asks if it may get the worlds (see below).
 
+`recomplauncher.json` in the download lets [RecompLauncher](https://recomplauncher.com) set the game up and start it for you.
+
 Don't share the `PSHome.exe` that comes out: it holds the game's own code.
 
 ### Where do the worlds come from?

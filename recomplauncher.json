@@ -1,0 +1,521 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "PlayStation Home: Unbound",
+  "repo": "MrBrentSke/PSHome-Unbound",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your PlayStation Home folder, version 1.87 (NPIA00005)",
+      "help": "The folder that has USRDIR in it, such as dev_hdd0/game/NPIA00005 of RPCS3. It must have been online once, until you stood in a world.",
+      "role": "game",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "ids": [
+          "NPIA00005"
+        ]
+      }
+    },
+    {
+      "id": "rpcs3",
+      "label": "Your own rpcs3.exe, only if you want to choose it",
+      "help": "You can leave this empty: RPCS3 is found or downloaded when it's needed.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "exe"
+          ]
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "Unbound Launcher.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--english",
+      "--game={input:game}",
+      "--rpcs3={input:rpcs3}",
+      "--data={data}"
+    ],
+    "label": "Building the game from your own copy (once, 10 minutes to an hour)",
+    "options": [
+      {
+        "id": "worlds",
+        "label": "Get the worlds of Home from Home Headquarters",
+        "note": "Your copy doesn't have the worlds in it, so Home can't start without this. The game gets each one from the fan project homeheadquarters.net when you first visit it, and keeps it.",
+        "default": false,
+        "required": true,
+        "args": [
+          "--worlds"
+        ]
+      },
+      {
+        "id": "get_rpcs3",
+        "label": "Get RPCS3 for me if it's needed",
+        "note": "Downloads the free program RPCS3 from its makers' GitHub to open your game's code, then removes it again.",
+        "default": false,
+        "args": [
+          "--get-rpcs3"
+        ]
+      }
+    ],
+    "done": [
+      "{data}/PSHome.exe",
+      "{data}/PSHome.exe.txt"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "Unbound Launcher.exe"
+    ],
+    "args": [
+      "--play",
+      "--english",
+      "--data={data}"
+    ],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/data/hdd0/game/NPIA00005/USRDIR/OFFLINE/profile",
+    "{data}/data/instellingen.txt"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/data/instellingen.txt"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "display",
+      "label": "Display",
+      "group": "Picture",
+      "help": "You can also press F11 in the game.",
+      "choices": [
+        {
+          "label": "Window",
+          "set": {
+            "volledig_scherm": "0"
+          }
+        },
+        {
+          "label": "Full screen",
+          "set": {
+            "volledig_scherm": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "volledig_scherm": "0"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Picture",
+      "help": "What the game draws at. Automatic follows your window.",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "resolutie": "0"
+          }
+        },
+        {
+          "label": "720p",
+          "set": {
+            "resolutie": "720"
+          }
+        },
+        {
+          "label": "1080p",
+          "set": {
+            "resolutie": "1080"
+          }
+        },
+        {
+          "label": "1440p",
+          "set": {
+            "resolutie": "1440"
+          }
+        },
+        {
+          "label": "4K",
+          "set": {
+            "resolutie": "2160"
+          }
+        }
+      ],
+      "defaults": {
+        "resolutie": "0"
+      }
+    },
+    {
+      "id": "keep_speed",
+      "label": "Keep It at Speed",
+      "group": "Picture",
+      "help": "Lowers the resolution by itself when your PC can't keep up.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "automatisch": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "automatisch": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "automatisch": "1"
+      }
+    },
+    {
+      "id": "edges",
+      "label": "Smooth Edges",
+      "group": "Picture",
+      "help": "FSR 3.1 looks best and lets the game draw fewer pixels.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "gladde_randen": "0"
+          }
+        },
+        {
+          "label": "SMAA",
+          "set": {
+            "gladde_randen": "1"
+          }
+        },
+        {
+          "label": "FSR 3.1",
+          "set": {
+            "gladde_randen": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "gladde_randen": "2"
+      }
+    },
+    {
+      "id": "framegen",
+      "label": "Frame Generation",
+      "group": "Picture",
+      "help": "Makes an extra picture between two real ones, for smoother movement.",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "frame_generation": "-1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "frame_generation": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "frame_generation": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "frame_generation": "-1"
+      }
+    },
+    {
+      "id": "fps",
+      "label": "Highest Frame Rate",
+      "group": "Picture",
+      "choices": [
+        {
+          "label": "Like my screen",
+          "set": {
+            "max_fps": "-1"
+          }
+        },
+        {
+          "label": "No limit",
+          "set": {
+            "max_fps": "0"
+          }
+        },
+        {
+          "label": "30",
+          "set": {
+            "max_fps": "30"
+          }
+        },
+        {
+          "label": "60",
+          "set": {
+            "max_fps": "60"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "max_fps": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "max_fps": "144"
+          }
+        }
+      ],
+      "defaults": {
+        "max_fps": "-1"
+      }
+    },
+    {
+      "id": "lighting",
+      "label": "Modern Lighting",
+      "group": "Picture",
+      "help": "New shadows, bounced light and glow made for this port. Off looks like the PlayStation 3 and is the fastest.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "shaders": "0"
+          }
+        },
+        {
+          "label": "Nice",
+          "set": {
+            "shaders": "1"
+          }
+        },
+        {
+          "label": "Extra",
+          "set": {
+            "shaders": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "shaders": "1"
+      }
+    },
+    {
+      "id": "fps_counter",
+      "label": "Show Frames per Second",
+      "group": "Picture",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "fps_tonen": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "fps_tonen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "fps_tonen": "0"
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "slider": {
+        "key": "volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "format": "%g"
+      },
+      "defaults": {
+        "volume": "100"
+      }
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse Sensitivity",
+      "group": "Controls",
+      "slider": {
+        "key": "muis_gevoeligheid",
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "muis_gevoeligheid": "1.00"
+      }
+    },
+    {
+      "id": "invert_mouse",
+      "label": "Invert Mouse",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "muis_omkeren": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "muis_omkeren": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "muis_omkeren": "0"
+      }
+    },
+    {
+      "id": "invert_pad",
+      "label": "Invert Controller Camera",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "controller_omkeren": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "controller_omkeren": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "controller_omkeren": "0"
+      }
+    },
+    {
+      "id": "worlds",
+      "label": "Get New Worlds",
+      "group": "Other",
+      "help": "Gets worlds you haven't visited yet from the fan project Home Headquarters. Without it you can only go where you've been.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "downloaden": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "downloaden": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "downloaden": "1"
+      }
+    },
+    {
+      "id": "language",
+      "label": "Language of the Added Menus",
+      "group": "Other",
+      "help": "Not of Home itself.",
+      "choices": [
+        {
+          "label": "Like Windows",
+          "set": {
+            "taal": "0"
+          }
+        },
+        {
+          "label": "Nederlands",
+          "set": {
+            "taal": "1"
+          }
+        },
+        {
+          "label": "English",
+          "set": {
+            "taal": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "taal": "0"
+      }
+    }
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}/data/hdd0/game/NPIA00005/USRDIR/OFFLINE/profile"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "logs",
+      "label": "Open Logs Folder",
+      "open": "logs"
+    }
+  ],
+  "exit_codes": {
+    "21": "The game hasn't been built yet. Set it up again.",
+    "22": "Windows didn't start the game. Your virus scanner may be blocking PSHome.exe.",
+    "23": "Home can't start without its worlds. Turn on Get New Worlds and try again."
+  },
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "vulkan": "1.0"
+      }
+    },
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit",
+      "cpu": "A processor with AVX2",
+      "cpu_features": [
+        "avx2"
+      ],
+      "gpu": "A graphics card with Vulkan and new drivers",
+      "storage": "4 GB, besides your own copy of the game"
+    },
+    "notes": "Test version. You are alone in Home: there is no multiplayer. Not every world was tested."
+  }
+}
