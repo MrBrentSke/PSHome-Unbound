@@ -44,16 +44,20 @@ Every version has different code and needs its own work.
 ## What works
 
 - Walking around, your apartment, changing clothes, and many public worlds and arcade games
-- Keyboard and mouse or a controller, every key can be changed
+- Keyboard and mouse or a controller (Xbox, PS4 and PS5, by cable or Bluetooth), every key can be changed
+- The chat window, quick chat, gestures, and typing a message
 - FSR 3.1 upscaling and frame generation, any resolution, full screen
 - Modern lighting: soft shadows, bounce light, glow, reflections (F4)
 - A settings screen (Esc), and a mod menu with free camera, object spawner, dances and filters (F1), in English and Dutch
 
 | Key | |
 |---|---|
-| W A S D, mouse | walk, look |
+| W A S D, mouse | move, look |
+| Shift / Alt | sprint / walk slowly (hold) |
 | Space / right mouse button | cross / circle |
-| F / R | square / triangle |
+| T or R (triangle) | type a chat message |
+| Q / E (L1 / R1) | quick chat / gestures and dances |
+| Arrow up | chat window; there F (square) is Options |
 | Tab or M | the menu of Home: other worlds, clothes, your apartment |
 | Esc | settings |
 | F1 / F3 | mod menu / free camera |
@@ -64,6 +68,7 @@ Every version has different code and needs its own work.
 - No multiplayer, no other people.
 - Not every world was tested. Some may look wrong or stop the game.
 - The first visit to a world can stutter while it is downloaded and prepared.
+- Typing in the chat needs a keyboard, also when you play with a controller. PS4 and PS5 controllers do not vibrate yet.
 - Button icons always show PlayStation buttons.
 
 Something wrong? Open an [issue](../../issues) with your `log.txt` and what you did. Never post game files.

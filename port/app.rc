@@ -1,8 +1,8 @@
 #include <windows.h>
 1 ICON "app.ico"
 1 VERSIONINFO
-FILEVERSION 0,26,0,0
-PRODUCTVERSION 0,26,0,0
+FILEVERSION 0,27,0,0
+PRODUCTVERSION 0,27,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -10,8 +10,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "PlayStation Home: Unbound"
       VALUE "ProductName", "PlayStation Home: Unbound"
-      VALUE "FileVersion", "testversie 26"
-      VALUE "ProductVersion", "testversie 26"
+      VALUE "FileVersion", "testversie 27"
+      VALUE "ProductVersion", "testversie 27"
       VALUE "Comments", "Eigen project van MrBrentSke, niet van Sony"
     END
   END

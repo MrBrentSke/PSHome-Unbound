@@ -42,6 +42,7 @@ static int wnd(void* hw, unsigned msg, uintptr_t wp, intptr_t lp, intptr_t* res)
     HWND h = (HWND)hw; std::lock_guard<std::mutex> l(g_mu); *res = 0;
     if (!g_init) { g_init = true; g_wnd = h; RAWINPUTDEVICE d = { 1, 2, 0, h }; if (!RegisterRawInputDevices(&d, 1, sizeof d)) fprintf(stderr, "[input] no raw mouse (%lu)\n", GetLastError()); g_s.here = true; g_s.focus = GetForegroundWindow() == h; RECT r; if (GetClientRect(h, &r)) { g_s.cw = r.right; g_s.ch = r.bottom; } }
     switch (msg) {
+    case WM_CLOSE: g_want_cap = false; apply_cap(h); cfg_flush(); return 0;
     case WM_SETFOCUS: g_s.focus = true; apply_cap(h); return 0;
     case WM_KILLFOCUS: g_s.focus = false; all_up(); apply_cap(h); return 0;
     case WM_SIZE: g_s.cw = LOWORD(lp); g_s.ch = HIWORD(lp); return 0;
@@ -172,8 +173,8 @@ void pshome_kb_register()
 
 /* ---- settings ------------------------------------------------------------------------------ */
 Cfg g_cfg; static bool g_known;
-const char* const ACT_NAME[A_COUNT] = { "Vooruit", "Achteruit", "Naar links", "Naar rechts", "Wandelen (ingedrukt houden)", "Kruisje: kiezen, gebruiken", "Rondje: terug", "Vierkantje", "Driehoekje", "L1", "R1", "L2", "R2", "L3: chatvenster", "R3", "START: het menu van Home", "SELECT", "Pijl omhoog", "Pijl omlaag", "Pijl links", "Pijl rechts", "Chatten (proef)", "Instellingen", "Mod menu", "Vrije camera" };
-static const char* const ACT_KEY[A_COUNT] = { "vooruit", "achteruit", "links", "rechts", "wandelen", "kruisje", "rondje", "vierkant", "driehoek", "l1", "r1", "l2", "r2", "l3", "r3", "start", "select", "pijl_op", "pijl_neer", "pijl_links", "pijl_rechts", "chat", "instellingen", "modmenu", "freecam" };
+const char* const ACT_NAME[A_COUNT] = { "Vooruit", "Achteruit", "Naar links", "Naar rechts", "Wandelen (ingedrukt houden)", "Kruisje: kiezen, gebruiken", "Rondje: terug", "Vierkantje", "Driehoekje", "L1", "R1", "L2", "R2", "L3: chatvenster", "R3", "START: het menu van Home", "SELECT", "Pijl omhoog", "Pijl omlaag", "Pijl links", "Pijl rechts", "Chatten", "Instellingen", "Mod menu", "Vrije camera", "Rennen (ingedrukt houden)" };
+static const char* const ACT_KEY[A_COUNT] = { "vooruit", "achteruit", "links", "rechts", "wandelen", "kruisje", "rondje", "vierkant", "driehoek", "l1", "r1", "l2", "r2", "l3", "r3", "start", "select", "pijl_op", "pijl_neer", "pijl_links", "pijl_rechts", "chat", "instellingen", "modmenu", "freecam", "rennen" };
 static int key_m()                             /* M stands somewhere else on an AZERTY keyboard */
 {
 #ifdef _WIN32
@@ -184,7 +185,7 @@ static int key_m()                             /* M stands somewhere else on an 
 }
 void cfg_default_keys(Cfg& c)
 {
-    static const int d[A_COUNT][3] = { { 0x11 }, { 0x1F }, { 0x1E }, { 0x20 }, { K_SHIFT }, { K_LMB, K_SPACE, K_ENTER }, { K_RMB, K_BACK }, { 0x21 }, { 0x13 }, { 0x10 }, { 0x12 }, { K_CTRL }, { 0x2D }, { 0x2E }, { 0x2F }, { K_TAB, 0 }, { 0x22 }, { K_UP, K_WUP }, { K_DOWN, K_WDOWN }, { K_LEFT }, { K_RIGHT }, { 0 }, { K_ESC }, { K_F1 }, { K_F3 } };
+    static const int d[A_COUNT][3] = { { 0x11 }, { 0x1F }, { 0x1E }, { 0x20 }, { K_ALT }, { K_LMB, K_SPACE, K_ENTER }, { K_RMB, K_BACK }, { 0x21 }, { 0x13 }, { 0x10 }, { 0x12 }, { K_CTRL }, { 0x2D }, { 0x2E }, { 0x2F }, { K_TAB, 0 }, { 0x22 }, { K_UP, K_WUP }, { K_DOWN, K_WDOWN }, { K_LEFT }, { K_RIGHT }, { 0x14 }, { K_ESC }, { K_F1 }, { K_F3 }, { K_SHIFT } };
     memcpy(c.keys, d, sizeof d); c.keys[A_START][1] = key_m();
 }
 static std::string cfg_path() { if (const char* e = getenv("PSHOME_SETTINGS")) return e; const char* h = getenv("PS3_HDD0_ROOT"); return std::string(h ? h : ".") + "/../instellingen.txt"; }
@@ -216,14 +217,17 @@ void cfg_boot()
     { const char* e = getenv("PS3RECOMP_VK_SCALE"); const float k = e ? rd(e) : 1; c.res = k <= 0 ? 0 : (int)(k * 720 + 0.5f); } c.autoq = ei("PS3RECOMP_VK_SCALE_AUTO", 0); { const char* e = getenv("PS3RECOMP_VK_SUPER"); c.extra = e && rd(e) > 1; } { const char* e = getenv("PS3RECOMP_VK_FPS_CAP"); c.fps = e && !strcmp(e, "auto") ? -1 : e ? atoi(e) : 0; }
     { const char* e = getenv("PS3RECOMP_VK_FSR"); c.aa = e && *e && *e != '0' ? 2 : ei("PS3RECOMP_VK_SMAA", 1) ? 1 : 0; } { const char* e = getenv("PS3RECOMP_VK_FG"); c.fg = !e || !*e || !strcmp(e, "auto") ? -1 : atoi(e) != 0; }
     c.sharpen = ei("PS3RECOMP_VK_SHARPEN", 35); c.aniso = ei("PS3RECOMP_VK_ANISO", 16); c.fullscreen = ei("PS3RECOMP_FULLSCREEN", 0); c.fx = ei("PS3RECOMP_VK_FX", 1); c.download = ei("PSHOME_DOWNLOAD", 1); if (const char* e = getenv("PSHOME_NAME")) c.name = e;
-    std::ifstream f(cfg_path()); std::string l; auto fs = fields(); bool old = false, lang = false;
+    std::ifstream f(cfg_path()); std::string l; auto fs = fields(); bool old = false, lang = false, sprint = false;
     while (std::getline(f, l)) {
         while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back(); const size_t q = l.find('='); if (l.empty() || l[0] == '#' || q == std::string::npos) continue; const std::string k = l.substr(0, q), v = l.substr(q + 1); g_known = true;
         for (auto& x : fs) if (k == x.n) { if (x.i) *x.i = atoi(v.c_str()); else *x.f = rd(v); }
-        if (k == "taal") lang = true; if (k.compare(0, 6, "toets_") == 0) old = true;
+        if (k == "taal") lang = true; if (k.compare(0, 6, "toets_") == 0) old = true; if (k == "toets_rennen") sprint = true;
         if (k == "naam" && !v.empty()) c.name = v;
         if (k.compare(0, 6, "toets_") == 0) for (int a = 0; a < A_COUNT; a++) if (k.compare(6, std::string::npos, ACT_KEY[a]) == 0) { int z[3] = { 0, 0, 0 }; sscanf(v.c_str(), "%d,%d,%d", &z[0], &z[1], &z[2]); for (int i = 0; i < 3; i++) c.keys[a][i] = z[i] > 0 && z[i] < K_COUNT ? z[i] : 0; }
     }
+    if (old && !sprint) {                      /* up to 0.1.0 Shift was for walking slowly; everywhere else it is for running */
+        for (int& q : c.keys[A_SPRINT]) q = 0; if (c.keys[A_WALK][0] == K_SHIFT) { c.keys[A_WALK][0] = K_ALT; c.keys[A_SPRINT][0] = K_SHIFT; } else { bool used = false; for (auto& a : c.keys) for (int q : a) used |= q == K_SHIFT; if (!used) c.keys[A_SPRINT][0] = K_SHIFT; }
+        bool used = c.keys[A_CHAT][0] != 0; for (auto& a : c.keys) for (int q : a) used |= q == 0x14; if (!used) c.keys[A_CHAT][0] = 0x14; }
     if (old && !lang) {                        /* a file of version 25 or older: Dutch, and M did not open Home's menu yet */
         c.lang = 1; bool used = false; for (auto& a : c.keys) for (int q : a) used |= q == key_m(); if (!used && c.keys[A_START][0] && !c.keys[A_START][1]) c.keys[A_START][1] = key_m(); }
     auto lim = [](auto& v, auto a, auto b) { if (!(v >= a)) v = a; if (v > b) v = b; };

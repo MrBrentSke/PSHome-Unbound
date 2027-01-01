@@ -183,7 +183,7 @@ static BOOL start(PROCESS_INFORMATION& pi)
 }
 
 /* ---- the window ---- */
-static const int LW = 960, LH = 600; static float S = 1; static int PW, PH; static HWND g_w; static HDC g_dc; static uint32_t* g_px; static std::vector<uint32_t> g_back; static G::Image* g_logo; static HANDLE g_game; static W g_msg; static bool g_bad, g_ask; static float g_time;
+static const int LW = 960, LH = 600; static float S = 1; static int PW, PH; static HWND g_w; static HDC g_dc; static uint32_t* g_px; static std::vector<uint32_t> g_back; static G::Image* g_logo; static HANDLE g_game; static ULONGLONG g_since; static W g_msg; static bool g_bad, g_ask; static float g_time;
 struct Area { float x, y, w, h; std::function<void()> go; }; static std::vector<Area> g_a; static int g_over = -1, g_focus = -1; static bool g_keys;
 static const G::ARGB WHITE = 0xFFFFFFFF, SOFT = 0xFFB4C0EA, DIM = 0xFF7F8CC0, RED = 0xFFFF9A9A, GREEN = 0xFF8DF0B4;
 static G::PrivateFontCollection* g_fc[2]; static G::FontFamily* g_ff[2];
@@ -225,11 +225,13 @@ static void choose()
 static void play()
 {
     if (g_game) return; if (!which_copy()) { g_msg = no_catalogue(); g_bad = true; return; } if (!asked() && !have_start() && !may_download()) { g_ask = true; return; } PROCESS_INFORMATION pi;
-    if (!start(pi)) { g_msg = T(L"PSHome.exe won't start. Your virus scanner may be blocking it.", L"PSHome.exe start niet. Misschien houdt je virusscanner het tegen."); g_bad = true; return; } g_game = pi.hProcess; g_msg.clear(); ShowWindow(g_w, SW_HIDE);
+    if (!start(pi)) { g_msg = T(L"PSHome.exe won't start. Your virus scanner may be blocking it.", L"PSHome.exe start niet. Misschien houdt je virusscanner het tegen."); g_bad = true; return; } g_game = pi.hProcess; g_since = GetTickCount64(); g_msg.clear(); ShowWindow(g_w, SW_HIDE);
 }
 static void played()
 {
-    DWORD c = 0; GetExitCodeProcess(g_game, &c); CloseHandle(g_game); g_game = 0; look(); g_bad = c != 0; g_msg = c ? T(L"Home stopped unexpectedly. What happened is in log.txt.", L"Home is onverwacht gestopt. Wat er gebeurde, staat in log.txt.") : L""; ShowWindow(g_w, SW_SHOW); SetForegroundWindow(g_w);
+    DWORD c = 0; GetExitCodeProcess(g_game, &c); CloseHandle(g_game); g_game = 0;
+    if (!c && GetTickCount64() - g_since > 20000) { PostMessageW(g_w, WM_CLOSE, 0, 0); return; }      /* who closes Home is done: no launcher that pops up again */
+    look(); g_bad = c != 0; g_msg = c ? T(L"Home stopped unexpectedly. What happened is in log.txt.", L"Home is onverwacht gestopt. Wat er gebeurde, staat in log.txt.") : L""; ShowWindow(g_w, SW_SHOW); SetForegroundWindow(g_w);
 }
 static void background()
 {
@@ -265,7 +267,7 @@ static void paint()
         if (s.old) link(q, M, 528, T(L"Not now, just play", L"Nu niet, gewoon spelen"), play); else link(q, M, 528, T(L"Choose another folder", L"Andere map kiezen"), choose);
     } else {
         button(q, M, 286, 320, 76, T(L"PLAY", L"SPELEN"), play, true);
-        if (!g_msg.empty()) { para(q, 15, true, 378, 600, g_msg, g_bad ? RED : GREEN); } else { text(q, 15, false, M, 380, T(L"In the game:  Esc = settings    Tab = Home menu    F1 = mod menu", L"In het spel:  Esc = instellingen    Tab = menu van Home    F1 = mod menu"), SOFT); }
+        if (!g_msg.empty()) { para(q, 15, true, 378, 600, g_msg, g_bad ? RED : GREEN); } else { text(q, 15, false, M, 380, T(L"In the game:  Esc = settings    Tab = Home menu    Shift = sprint    F1 = mod menu", L"In het spel:  Esc = instellingen    Tab = menu van Home    Shift = rennen    F1 = mod menu"), SOFT); }
         const bool on = may_download(); button(q, M, 420, 460, 40, W(T(L"Get missing worlds from Home Headquarters: ", L"Werelden ophalen bij Home Headquarters: ")) + (on ? T(L"on", L"aan") : T(L"off", L"uit")), [on] { set_download(!on); });
         link(q, 340, 476, T(L"Show log file", L"Logboek tonen"), [] { show_file(g_data + L"\\log.txt"); }); link(q, 620, 476, T(L"Project page on GitHub", L"Projectpagina op GitHub"), [] { web(SITE); });
     }

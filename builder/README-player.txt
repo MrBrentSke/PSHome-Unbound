@@ -23,10 +23,13 @@ HOW TO PLAY
 Windows may warn about an unknown publisher, because this launcher has no paid signature.
 
 KEYS
-W A S D = walk, mouse = look around, Space = cross, right mouse button = circle, F = square, R = triangle
+W A S D = move, mouse = look around, Shift = sprint, Alt = walk slowly
+Space = cross, right mouse button = circle, F = square, R = triangle, Q = L1, E = R1
+T (or R) = type a chat message, Q = quick chat, E = gestures and dances, arrow up = chat window (there F = Options)
 Tab or M = the menu of Home: other worlds, clothes, your apartment
 Esc = settings (picture, sound, keys, language), F1 = mod menu, F3 = free camera, F11 = full screen
-Too slow? Press F4 to turn modern lighting off, or F6 for a lower resolution. A controller works too.
+Too slow? Press F4 to turn modern lighting off, or F6 for a lower resolution. 
+Controllers: Xbox, PS4 and PS5, by cable or Bluetooth. Typing in the chat needs a keyboard.
 
 GOOD TO KNOW
 - You are alone in Home: there is no multiplayer in this version.
@@ -52,6 +55,7 @@ In deze download zit geen spel. Je hebt je eigen kopie nodig van PlayStation Hom
    geweest, bijvoorbeeld in RPCS3 met Home Headquarters, tot je in een wereld stond.
 3. Klik op SPEL BOUWEN. Je pc maakt het spel uit je eigen kopie. Dat gebeurt een keer en duurt tien minuten tot een uur.
 4. Klik op SPELEN. De werelden komen, als jij ja zegt, van de fans van Home Headquarters (homeheadquarters.net).
-Tab = menu van Home, Esc = instellingen, F1 = mod menu. Je bent alleen in Home: samen spelen kan in deze versie niet.
+Tab = menu van Home, Esc = instellingen, F1 = mod menu, Shift = rennen, T = chatten, Q = snelle chat, E = gebaren.
+ Je bent alleen in Home: samen spelen kan in deze versie niet.
 Bijwerken: pak de nieuwe download uit over de oude map (Vervangen) en klik in de launcher op BIJWERKEN.
 Deel PSHome.exe en je spelbestanden nooit: daar zit code van het spel zelf in.

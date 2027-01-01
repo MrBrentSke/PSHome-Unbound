@@ -409,8 +409,10 @@ static void rebuild()
     for (int k = 0; k < n && g_items[pg.at].head; k++) pg.at = (pg.at + 1) % n;
     if (!g_items[pg.at].head && g_items[pg.at].hover) g_items[pg.at].hover();
 }
+extern int g_pshome_splash, g_pshome_menu_up;
 static void show()
 {
+    g_pshome_menu_up = g_mode != CLOSED; if (g_mode == CLOSED && g_pshome_splash) return;      /* while Home loads the logo lies there: two who both want the panel make it flicker */
     if (g_mode == CLOSED) { if (kbm_bar()) return; if (S.freecam && !S.shot) paint_bar("Vrije camera", "Snelheid " + f1(S.camspeed, " m/s"), "Sticks vliegen en kijken|L2 omlaag|R2 omhoog|◄► snelheid|s balk weg|o stoppen"); else if (g_cfg.showfps) paint_fps(); else rsx_mod_panel(nullptr, 0, 0, 0, 0); }
     else if (g_mode == SETTINGS) paint_settings();
     else if (g_mode == MENU) { if (g_rebuild) rebuild(); paint(); }
@@ -466,15 +468,16 @@ static void press(uint16_t b, bool again)
     }
     if (S.freecam) { if (dir) S.camspeed = std::min(80.0f, std::max(0.5f, S.camspeed * (dir > 0 ? 1.15f : 0.87f))); if (!again && (b & B_SQ)) S.shot = !S.shot; if (!again && (b & B_O) && now_s() - g_closed_t > 0.8) set_freecam(false); }
 }
+extern int g_pshome_splash;
 #include "pshome_settings.inc"
 static void hit_clear() { g_hit.clear(); }
 static void hit_row(float x, float y, float w, float h, int i, bool arrows, float mid) { g_hit.push_back({ x, y, w, h, H_ROW, i }); if (arrows) { g_hit.push_back({ mid, y, (x + w - mid) / 2, h, H_LESS, i }); g_hit.push_back({ mid + (x + w - mid) / 2, y, (x + w - mid) / 2, h, H_MORE, i }); } }
 static bool kbm_bar()
 {
-    if (g_typing) { paint_bar("Chatten", "Typ je bericht", "Enter versturen|Esc stoppen"); return true; }
+    if (g_typing) { std::string w = g_say; if (w.size() > 70) { size_t k = w.size() - 70; while (k < w.size() && (w[k] & 0xC0) == 0x80) k++; w = w.substr(k); } paint_bar("Chatten", w.empty() ? "Typ je bericht" : w + "_", "Enter versturen|Esc stoppen"); return true; }
     if (now_s() < g_in_home && !S.freecam) { paint_bar("Menu van Home", "Werelden, kleren en je appartement", "Pijltjes kiezen|Spatie openen|Rechtermuisknop terug"); return true; }
     if (S.freecam && !S.shot && g_kbm) { paint_bar("Vrije camera", "Snelheid " + f1(S.camspeed, " m/s"), "Muis kijken|" + in_key_name(g_cfg.keys[A_FWD][0]) + in_key_name(g_cfg.keys[A_LEFT][0]) + in_key_name(g_cfg.keys[A_BACK][0]) + in_key_name(g_cfg.keys[A_RIGHT][0]) + " vliegen|Spatie omhoog|Ctrl omlaag|Muiswiel snelheid|" + in_key_name(g_cfg.keys[A_FREECAM][0]) + " stoppen"); return true; }
-    if (g_tip_t >= 0 && now_s() - g_tip_t < 14 && !S.freecam) { auto k = [](int a) { return in_key_name(g_cfg.keys[a][0]); }; paint_bar("Toetsenbord en muis", "", k(A_FWD) + k(A_LEFT) + k(A_BACK) + k(A_RIGHT) + " lopen|Spatie kiezen|" + k(A_START) + " menu van Home|" + k(A_MENU) + " instellingen|" + k(A_MOD) + " mod menu"); return true; }
+    if (g_tip_t >= 0 && now_s() - g_tip_t < 14 && !S.freecam) { auto k = [](int a) { return in_key_name(g_cfg.keys[a][0]); }; paint_bar("Toetsenbord en muis", "", k(A_FWD) + k(A_LEFT) + k(A_BACK) + k(A_RIGHT) + " lopen|Spatie kiezen|" + k(A_START) + " menu van Home|" + k(A_CHAT) + " chatten|" + k(A_MENU) + " instellingen|" + k(A_MOD) + " mod menu"); return true; }
     return false;
 }
 static void fly(float dt)                     /* the sticks, while they are ours */
@@ -500,11 +503,12 @@ static void pad_hook(uint16_t* bt)             /* button[2], [3]: the digital on
     { uint32_t w, h; rsx_mod_screen(&w, &h); if (!w || !h) return; }      /* the old renderer cannot show it */
     const double t = now_s(); static double tp; float dt = (float)std::min(0.1, t - tp); tp = t;
     if (g_cfg.pad_invy) bt[5] = (uint16_t)(255 - std::min<int>(255, bt[5]));
-    settings_frame(t); kbm(bt, t, dt);
+    settings_frame(t); kbm(bt, t, dt); sprint();
     const uint16_t d = (uint16_t)((bt[2] & 0xFF) | (bt[3] & 0xFF) << 8), hit = d & ~g_down; g_down = d;
     auto ax = [](int v) { const float x = (v - 127.5f) / 127.5f, a = std::fabs(x); return a < 0.18f ? 0.0f : (x < 0 ? -1.0f : 1.0f) * std::min(1.0f, (a - 0.18f) / 0.8f); };
     g_st[0] = ax(bt[6]); g_st[1] = ax(bt[7]); g_st[2] = ax(bt[4]); g_st[3] = ax(bt[5]); g_l2 = d & B_L2 ? 1.0f : 0.0f; g_r2 = d & B_R2 ? 1.0f : 0.0f;
     const bool both = (d & (B_L2 | B_R2)) == (B_L2 | B_R2); const uint16_t cross = B_UP | B_DOWN | B_LEFT | B_RIGHT; uint16_t take = 0; bool sticks_l = false, sticks_r = false;
+    if (g_typing && (hit & (B_O | B_START))) { g_typing = false; g_dirty = true; take |= B_O | B_START; }
     /* the code */
     static int step; static const uint16_t code[4] = { B_UP, B_DOWN, B_LEFT, B_RIGHT }; bool opened = false;
     if (!both) step = 0;
@@ -600,8 +604,10 @@ void pshome_menu_tick(ppu_context* c, uint32_t env, const char* what)
     static bool init; if (!init) { init = true; g_cellpad_filter = pad_hook; }
     if (!what || (strcmp(what, "Update") && strcmp(what, "OnUpdate"))) return;
     const double t = now_s(); static uint32_t bad[16]; static int nbad;
+    if (pshome_chat_asked(c)) { fprintf(stderr, "[menu] the chat was asked for\n"); if (g_mode == CLOSED && !S.freecam) chat_open(); }
+    { std::string w; { std::lock_guard<std::mutex> l(g_say_mu); w.swap(g_say_out); } if (!w.empty()) pshome_chat_say(c, w.c_str()); }
     { static double tf; static uint32_t he; if (env == g_host || !g_host) { if (he != env) { he = env; g_frames = 0; g_fps_t = t; } g_frames++; if (t - g_fps_t > 1) { g_fps = g_frames / (t - g_fps_t); g_frames = 0; g_fps_t = t; } } (void)tf; }
-    const bool need = g_mode != CLOSED || S.freecam || S.noclip || !g_todo.empty() || g_rsx_mod.player_on;
+    const bool need = g_mode != CLOSED || S.freecam || S.noclip || !g_todo.empty() || g_rsx_mod.player_on || t > P.t + 0.5;
     /* One script of the world does the work. What holds the player (no clip,
      * a dance) is held by that one: another cannot let go of it. So another
      * only takes over when it has run many times without this one, and if this

@@ -2,10 +2,16 @@
  * Esc opens it. Everything works with the mouse, the keyboard and a controller; a change is seen at once. */
 extern "C" float g_cellaudio_volume; extern "C" int g_cellpad_keys_elsewhere;
 static int g_tab, g_bind = -1; static bool g_edit, g_typing, g_cfg_dirty; static std::string g_edit_s; static double g_cfg_t; static Mode g_from = CLOSED;
+/* the chat: typed in a bar of ours, said by the game */
+static bool g_say_skip; static std::string g_say, g_say_out; static std::mutex g_say_mu;
+static void chat_open() { g_say.clear(); g_say_skip = false; g_typing = true; g_dirty = true; }
+static void chat_char(uint32_t u) { if (u < 32 || u == 127 || u > 0xFFFF || (u >= 0xD800 && u < 0xE000) || g_say.size() > 120) return; if (u < 0x80) g_say += (char)u; else if (u < 0x800) { g_say += (char)(0xC0 | u >> 6); g_say += (char)(0x80 | (u & 63)); } else { g_say += (char)(0xE0 | u >> 12); g_say += (char)(0x80 | (u >> 6 & 63)); g_say += (char)(0x80 | (u & 63)); } }
+static void chat_send() { g_typing = false; const size_t a = g_say.find_first_not_of(' '); if (a != std::string::npos) { std::lock_guard<std::mutex> l(g_say_mu); g_say_out = g_say.substr(a); } g_say.clear(); }
 static InState g_in; static double g_kbm_t = -100, g_tip_t = -100; static bool g_kbm; static double g_in_home = -1;      /* until when the keys for Home's own menu are shown */
 struct Hit { float x, y, w, h; int what, i; }; static std::vector<Hit> g_hit;          /* on the screen's points: 0 row, 1 left arrow, 2 right arrow, 3 slider, 4 tab, 5 back, 6 quit */
 enum { H_ROW, H_LESS, H_MORE, H_SLIDE, H_TAB, H_BACK, H_QUIT, H_HOME };
 
+static bool g_pshome_closing;
 static void changed() { g_cfg_dirty = true; g_cfg_t = now_s(); g_dirty = true; }
 /* What the game runs with is taken from, or put into, g_cfg. */
 static void cfg_push()
@@ -81,7 +87,7 @@ static std::vector<Item> tab_items(int t)
         r.push_back(tick("Muis", &c.mouse, changed, "Klik in het beeld en kijk rond met de muis. Esc laat de muis weer los."));
         r.push_back(slide_f("Gevoeligheid van de muis", &c.sens, 0.1f, 4, 1, changed, "Hoe ver de camera draait als je de muis beweegt."));
         r.push_back(tick("Muis omhoog en omlaag omkeren", &c.invy, changed, "Muis naar voren is dan naar beneden kijken."));
-        r.push_back(tick("Altijd rennen", &c.run, changed, "Aan: je rent, en met de wandeltoets loop je rustig. Uit: andersom."));
+        r.push_back(tick("Altijd rennen", &c.run, changed, "Uit: je wandelt, en rent zolang je de toets voor rennen ingedrukt houdt."));
         r.push_back(tick("Controller omhoog en omlaag omkeren", &c.pad_invy, changed, "Voor de rechterstick van je controller."));
     } else if (t == 4) {
         for (int a = 0; a < A_COUNT; a++) { Item i; i.name = ACT_NAME[a]; i.help = a == A_CROSS ? "Kies deze regel en druk dan op de nieuwe toets of muisknop." : "Kies deze regel en druk dan op de nieuwe toets. De linkermuisknop hoort bij het kruisje."; i.value = [a] { if (g_bind == a) return std::string("Druk op een toets..."); std::string s; for (int k : g_cfg.keys[a]) if (k) s += (s.empty() ? "" : ", ") + in_key_name(k); return s.empty() ? std::string("geen") : s; }; i.go = [a] { g_bind = a; g_dirty = true; }; r.push_back(i); }
@@ -171,6 +177,11 @@ static void mouse_menu(const std::vector<InEvent>& ev)        /* the pointer on 
 static bool is(int a, int key) { for (int k : g_cfg.keys[a]) if (k && k == key) return true; return false; }
 static double g_until[K_COUNT];                /* a tap shorter than a frame is still a press */
 static bool held(int a) { for (int k : g_cfg.keys[a]) if (k > 0 && k < K_COUNT && (g_in.down[k] || now_s() < g_until[k])) return true; return false; }
+static void sprint()                         /* held, while always running: half as fast again */
+{
+    static bool was; const bool on = g_kbm && g_cfg.run && P.ok && g_mode == CLOSED && !S.freecam && !S.noclip && !g_typing && g_in.focus && held(A_SPRINT) && !held(A_WALK) && (held(A_FWD) || held(A_BACK) || held(A_LEFT) || held(A_RIGHT));
+    if (on == was) return; was = on; if (on) lua("M.speed(" + num(S.walk * 1.5f) + ")"); else set_walk();
+}
 static uint32_t cam_ctl()                     /* the camera behind the player: +0x3E0C which way round, +0x3E10 up and down (-0.5 .. 0.5) */
 {
     const uint32_t c = vm_read32(0x10500C1Cu); if (c < 0x10000u || c >= 0xE0000000u || !C.ok) return 0; const float y = rf(c + 0x3E0C), p = rf(c + 0x3E10); if (!(std::fabs(y) < 20) || !(std::fabs(p) <= 0.52f)) return 0;
@@ -182,18 +193,19 @@ static void kbm(uint16_t* bt, double t, float dt)
     static uint32_t pulse; static double pulse_t[2]; static bool swallow_click; const bool shift = g_in.down[K_SHIFT] || g_in.down[K_RSHIFT], ctrl = g_in.down[K_CTRL] || g_in.down[K_CTRL | 0x80];
     uint16_t pad = (uint16_t)((bt[2] & 0xFF) | (bt[3] & 0xFF) << 8); if (pad || std::abs(bt[6] - 128) > 60 || std::abs(bt[7] - 128) > 60 || std::abs(bt[4] - 128) > 60 || std::abs(bt[5] - 128) > 60) { if (g_kbm) { g_kbm = false; g_dirty = true; } }
     uint16_t add = 0; bool eaten = false;
+    { static bool was = true; if (was && !g_pshome_splash) { was = false; if (g_kbm && g_mode == CLOSED) { g_tip_t = t; g_dirty = true; } } }       /* the first menu: how to choose */
     { static bool told; if (!told && P.ok && C.ok && g_kbm && g_mode == CLOSED) { told = true; g_tip_t = t; g_dirty = true; } }       /* in the first world: now the keys are of use */
     for (size_t n = 0; n < ev.size(); n++) { const InEvent e = ev[n];
-        if (e.down && e.key && !g_kbm) { g_kbm = true; g_dirty = true; if (g_tip_t < 0) g_tip_t = t; }
+        if (e.down && e.key && !g_kbm) { g_kbm = true; g_dirty = true; if (g_tip_t < 0 && !g_pshome_splash) g_tip_t = t; }
         if (g_edit) { eaten = true; if (e.ch) { if (g_edit_s.size() < 16 && e.ch < 127 && (isalnum((int)e.ch) || e.ch == '-' || e.ch == '_')) g_edit_s += (char)e.ch; } else if (e.down && e.key == K_BACK) { if (!g_edit_s.empty()) g_edit_s.pop_back(); } else if (e.down && !e.again && e.key == K_ENTER) { g_edit = false; if (g_edit_s.size() >= 3) { g_cfg.name = g_edit_s; changed(); note("Je nieuwe naam geldt vanaf de volgende start"); } else note("Een naam heeft minstens 3 tekens"); } else if (e.down && e.key == K_ESC) g_edit = false; g_dirty = true; continue; }
         if (g_bind >= 0) { eaten = true; if (!e.down || e.again || !e.key) continue; if ((e.key != K_ESC || g_bind == A_MENU) && (e.key != K_LMB || g_bind == A_CROSS)) { if (e.key == K_DEL) { if (g_bind != A_MENU) memset(g_cfg.keys[g_bind], 0, sizeof g_cfg.keys[0]); } else { for (auto& a : g_cfg.keys) for (int& k : a) if (k == e.key) k = 0; for (auto& a : g_cfg.keys) if (!a[0]) { a[0] = a[1]; a[1] = a[2]; a[2] = 0; } g_cfg.keys[g_bind][0] = e.key; g_cfg.keys[g_bind][1] = g_cfg.keys[g_bind][2] = 0; } if (!g_cfg.keys[A_MENU][0]) g_cfg.keys[A_MENU][0] = K_ESC; changed(); } g_bind = -1; g_dirty = true; swallow_click = true; continue; }
-        if (g_typing) { eaten = true; if (e.ch) kb_char(e.ch); else if (e.down && e.key == K_ESC) { kb_key(K_ESC, false, false); g_typing = false; g_dirty = true; } else if (e.down && e.key) { kb_key(e.key, shift, ctrl); if (e.key == K_ENTER) { g_typing = false; g_dirty = true; } else if (e.key == K_LMB) g_typing = false; } continue; }
+        if (g_typing) { eaten = true; g_dirty = true; if (e.key && e.down && !e.again) g_say_skip = false; if (e.ch) { if (!g_say_skip) chat_char(e.ch); } else if (e.down && e.key == K_BACK) { while (!g_say.empty() && (g_say.back() & 0xC0) == 0x80) g_say.pop_back(); if (!g_say.empty()) g_say.pop_back(); } else if (e.down && !e.again && e.key == K_ENTER) chat_send(); else if (e.down && e.key == K_ESC) g_typing = false; continue; }
         if (!e.down || e.again || !e.key) continue;
         if (is(A_MENU, e.key)) { if (g_mode == SETTINGS) set_close(); else if (g_mode == MENU || g_mode == CLOSED) { if (g_mode == MENU && g_pages.size() > 1) press(B_O, false); else if (g_mode == MENU) close_menu(); else set_open(); } else press(B_O, false); eaten = true; continue; }
         if (is(A_MOD, e.key)) { if (g_mode == SETTINGS) { set_close(); if (g_mode == CLOSED) open_menu(); } else if (g_mode == CLOSED) open_menu(); else { if (g_mode == MODELS) leave_models(); close_menu(); } eaten = true; continue; }
         if (is(A_FREECAM, e.key) && (g_mode == CLOSED || g_mode == MENU)) { set_freecam(!S.freecam); g_rebuild = true; continue; }
         if (is(A_START, e.key) && g_mode == CLOSED) { static int times; if (S.freecam) { go_home(); eaten = true; continue; } g_tip_t = -5; if (P.ok && times++ < 3) g_in_home = t + 14; g_dirty = true; }
-        if (is(A_CHAT, e.key) && g_mode == CLOSED) { g_typing = true; g_dirty = true; eaten = true; continue; }
+        if (is(A_CHAT, e.key) && g_mode == CLOSED && P.ok && !S.freecam) { chat_open(); g_say_skip = true; eaten = true; continue; }
         if (g_mode == CLOSED) { if (e.key != K_WUP && e.key != K_WDOWN) g_until[e.key] = t + 0.09; for (int k = 0; k < 2; k++) if (e.key == (k ? K_WDOWN : K_WUP)) { if (S.freecam) S.camspeed = std::min(80.0f, std::max(0.5f, S.camspeed * (k ? 0.87f : 1.15f))); else for (int a = 0; a < A_COUNT; a++) if (is(a, e.key)) { pulse |= 1u << a; pulse_t[k] = t + 0.07; } g_dirty = true; } if (e.key == K_LMB && !g_in.captured) swallow_click = true; }
     }
     if (!g_in.down[K_LMB]) swallow_click = false;
@@ -214,7 +226,7 @@ static void kbm(uint16_t* bt, double t, float dt)
         if (S.freecam) { if (g_in.down[K_SPACE]) put(B_R2); if (g_in.down[K_CTRL]) put(B_L2); }
     }
     if (!after && g_mode != SETTINGS && g_mode != MENU) {
-        const int x = held(A_RIGHT) - held(A_LEFT), y = held(A_BACK) - held(A_FWD); const bool slow = held(A_WALK) == (g_cfg.run != 0) && !S.freecam; const float a = slow ? 72 : 127.5f, l = x && y && slow ? 0.75f : 1;
+        const int x = held(A_RIGHT) - held(A_LEFT), y = held(A_BACK) - held(A_FWD); const bool slow = (held(A_WALK) || (!g_cfg.run && !held(A_SPRINT))) && !S.freecam; const float a = slow ? 72 : 127.5f, l = x && y && slow ? 0.75f : 1;
         if (x || y) { bt[6] = (uint16_t)std::min(255.0f, std::max(0.0f, 128 + x * a * l)); bt[7] = (uint16_t)std::min(255.0f, std::max(0.0f, 128 + y * a * l)); }
     }
     bt[2] |= add & 0xFF; bt[3] |= add >> 8; static const uint16_t pb[12] = { B_RIGHT, B_LEFT, B_UP, B_DOWN, B_TRI, B_O, B_X, B_SQ, B_L1, B_R1, B_L2, B_R2 }; for (int i = 0; i < 12; i++) if (add & pb[i]) bt[8 + i] = 255;
@@ -226,8 +238,10 @@ static void kbm(uint16_t* bt, double t, float dt)
     if (const uint32_t c = cam_ctl()) { wf(c + 0x3E0C, std::remainder(rf(c + 0x3E0C) - dx, 6.2831853f)); const float q = std::min(0.5f, std::max(-0.5f, rf(c + 0x3E10) + dy * 0.8f)); wf(c + 0x3E10, q); wf(c + 0x3E08, q); return; }
     const float f = 60 / std::max(0.004f, dt); bt[4] = (uint16_t)std::min(255.0f, std::max(0.0f, 128 + dx * f)); bt[5] = (uint16_t)std::min(255.0f, std::max(0.0f, 128 + dy * f));
 }
+void cfg_flush() { g_cellaudio_volume = 0; if (g_cfg_dirty) { g_cfg_dirty = false; cfg_save(); } g_pshome_closing = true; }      /* the window is being closed */
 static void settings_frame(double t)
 {
+    if (g_pshome_closing) return;
     static double t0; static bool first; if (!first) { rsx_cfg r; if (rsx_cfg_get(&r)) { first = true; if (cfg_known()) { const float keep[8] = { g_cfg.fxp[0], g_cfg.fxp[1], g_cfg.fxp[2], g_cfg.fxp[3], g_cfg.fxp[4], g_cfg.fxp[5], g_cfg.fxp[6], g_cfg.fxp[7] }; (void)keep; cfg_light(); } cfg_tone(); cfg_pull(); } }
     if (t - t0 > 0.5) { t0 = t; if (first) { cfg_pull(); cfg_tone(); } if (g_cfg_dirty && t - g_cfg_t > 2) { g_cfg_dirty = false; cfg_save(); } if (g_mode == SETTINGS) g_dirty = true; }
 }

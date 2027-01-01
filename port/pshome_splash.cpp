@@ -20,6 +20,7 @@
 #include "logo.h"          /* art/logo.py: k_logo_word, k_logo_btn; both 1920 x 520, the same place */
 
 extern "C" unsigned ppu_boot_frames_presented(void);
+int g_pshome_splash, g_pshome_menu_up;                               /* the logo has the panel; a menu of ours has it */
 namespace {
 struct Pic { int w = 0, h = 0; std::vector<uint32_t> px; };          /* RGBA, colour already times alpha */
 float clamp01(float x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -75,7 +76,7 @@ uint32_t stage() { const uint32_t p = be32(0x104FAC60u); return p ? be32(p) : 0;
 void splash()
 {
     using clk = std::chrono::steady_clock; const auto nap = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
-    const Pic word = load(k_logo_word, sizeof k_logo_word), btn = load(k_logo_btn, sizeof k_logo_btn); if (!word.w || !btn.w) return;
+    const Pic word = load(k_logo_word, sizeof k_logo_word), btn = load(k_logo_btn, sizeof k_logo_btn); if (!word.w || !btn.w) { g_pshome_splash = 0; return; }
     Pic bg, w1, b1, f; uint32_t W = 0, H = 0; bool begun = false; clk::time_point t0, out; bool leaving = false;
     const auto since = [](clk::time_point a) { return std::chrono::duration<float>(clk::now() - a).count(); };
     for (;; nap(12)) {                               /* the whole picture */
@@ -94,7 +95,7 @@ void splash()
         if (in < 1) for (uint32_t& v : f.px) { uint8_t* p = (uint8_t*)&v; for (int c = 0; c < 3; c++) p[c] = (uint8_t)(p[c] * in); }
         if (a < 1) { const uint8_t q = (uint8_t)(255 * a); for (uint32_t& v : f.px) ((uint8_t*)&v)[3] = q; }
         if (a <= 0) break;
-        rsx_mod_panel(f.px.data(), W, H, 0, 0);
+        if (!g_pshome_menu_up) rsx_mod_panel(f.px.data(), W, H, 0, 0);
     }
     bg = Pic(); w1 = Pic(); b1 = Pic(); W = H = 0; t0 = clk::now(); leaving = false;
     for (;; nap(40)) {                               /* the small one, below */
@@ -105,9 +106,10 @@ void splash()
         Pic s; s.w = w1.w; s.h = w1.h; s.px.assign(w1.px.size(), 0);
         over(s, w1, 0, 0, [&](int) { return 256; }); over(s, b1, 0, 0, [&](int) { return 256; }, (int)(256 * (1 + 0.18f * std::sin(t * 3.0f))));
         for (uint32_t& v : s.px) { uint8_t* p = (uint8_t*)&v; if (!p[3]) continue; for (int c = 0; c < 3; c++) p[c] = (uint8_t)std::min(255, p[c] * 255 / p[3]); p[3] = (uint8_t)(p[3] * a); }   /* the renderer wants plain colour */
-        rsx_mod_panel(s.px.data(), (uint32_t)s.w, (uint32_t)s.h, (int)(W - s.w) / 2, (int)(H * 0.944f) - s.h * 56 / 100);
+        if (!g_pshome_menu_up) rsx_mod_panel(s.px.data(), (uint32_t)s.w, (uint32_t)s.h, (int)(W - s.w) / 2, (int)(H * 0.944f) - s.h * 56 / 100);
     }
-    rsx_mod_panel(nullptr, 0, 0, 0, 0);
+    if (!g_pshome_menu_up) rsx_mod_panel(nullptr, 0, 0, 0, 0);
+    g_pshome_splash = 0;
 }
 }
-extern "C" void pshome_splash_start(void) { const char* e = getenv("PSHOME_SPLASH"); if (!e || strcmp(e, "0")) std::thread(splash).detach(); }
+extern "C" void pshome_splash_start(void) { const char* e = getenv("PSHOME_SPLASH"); if (!e || strcmp(e, "0")) { g_pshome_splash = 1; std::thread(splash).detach(); } }

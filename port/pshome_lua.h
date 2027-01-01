@@ -11,3 +11,5 @@ struct pshome_snd_bank { uint32_t addr; int count; std::string hint; };
 std::vector<pshome_snd_bank> pshome_snd_banks(void);
 std::vector<pshome_snd_name> pshome_snd_list(uint32_t bank);
 bool pshome_snd_play(uint32_t bank, int index);
+bool pshome_chat_asked(ppu_context* c);       /* triangle was pressed: Home wants something typed */
+void pshome_chat_say(ppu_context* c, const char* text);

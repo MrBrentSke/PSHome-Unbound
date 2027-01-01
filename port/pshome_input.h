@@ -21,7 +21,7 @@ void in_quit();                                                  /* as the windo
 /* the game's own keyboard (chat) */
 void kb_char(uint32_t ch); void kb_key(int key, bool shift, bool ctrl);
 
-enum Act { A_FWD, A_BACK, A_LEFT, A_RIGHT, A_WALK, A_CROSS, A_CIRCLE, A_SQUARE, A_TRIANGLE, A_L1, A_R1, A_L2, A_R2, A_L3, A_R3, A_START, A_SELECT, A_DUP, A_DDOWN, A_DLEFT, A_DRIGHT, A_CHAT, A_MENU, A_MOD, A_FREECAM, A_COUNT };
+enum Act { A_FWD, A_BACK, A_LEFT, A_RIGHT, A_WALK, A_CROSS, A_CIRCLE, A_SQUARE, A_TRIANGLE, A_L1, A_R1, A_L2, A_R2, A_L3, A_R3, A_START, A_SELECT, A_DUP, A_DDOWN, A_DLEFT, A_DRIGHT, A_CHAT, A_MENU, A_MOD, A_FREECAM, A_SPRINT, A_COUNT };
 struct Cfg {
     int fullscreen = 0, res = 0, autoq = 1, extra = 1, fps = -1, aa = 2, fg = -1, sharpen = 35, aniso = 16, showfps = 0; float fov = 1;
     int fx = 1; float fxp[8] = { .85f, .9f, .7f, .9f, .85f, .7f, .4f, 1.15f }; float bright = 1, contrast = 1, sat = 1;
@@ -35,5 +35,6 @@ extern const char* const ACT_NAME[A_COUNT];
 void cfg_default_keys(Cfg& c);
 void cfg_boot();                 /* before anything else: the file, and what the rest of the program reads at its start */
 void cfg_save();
+void cfg_flush();                /* the window closes: keep what was changed, and be quiet */
 std::string tr(const std::string& s); bool cfg_english();       /* pshome_taal.cpp */
 bool cfg_known();                /* there is a file of an earlier time */

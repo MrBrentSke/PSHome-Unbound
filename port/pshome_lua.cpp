@@ -78,6 +78,25 @@ int pshome_lua_libs(ppu_context* c, uint32_t env, const char* only, std::string*
     return n;
 }
 
+/* Triangle asks for the console's own writing screen, which a PC does not have. Home then waits for it for good, and
+ * until it comes the quick chat (L1) and the moves (R1) stay shut. So: take the question back the way Home does it
+ * itself, and say so; ours is the bar to type in. */
+bool pshome_chat_asked(ppu_context* c)
+{
+    static int n; const uint32_t m = vm_read32(0x106360D4u), q = vm_read32(0x104FFDA0u); if (m < 0x10000u || q < 0x10000u) return false;
+    if (vm_read8(m + 0x11) != 1 || vm_read32(m) != 0xFFFFFFFFu || vm_read8(q + 1) != 1) { n = 0; return false; }
+    if (++n < 4) return false; n = 0;
+    vm_write8(q + 1, 0); gcall(c, func_0062C154, m); return true;
+}
+
+/* Say something in the chat: what the script command SendChatMessage does (0x34D60C), which worlds do not get. */
+void pshome_chat_say(ppu_context* c, const char* text)
+{
+    const uint32_t a = BUF + 0x60, b = BUF + 0x70, tx = gstr(BUF + 0x800, text); vm_write32(a, 0); vm_write32(b, 0);
+    gcall(c, func_0018B0E0, a, tx); gcall(c, func_0018B0E0, b, 0x10086670u);
+    gcall(c, func_001D7E90, a, 0, b); gcall(c, func_0018B23C, b); gcall(c, func_0018B23C, a);
+}
+
 /* ---- test tool: PSHOME_LUA_FILE=path : "ENVMATCH\nscript" is run once whenever the file changes ---- */
 #include <sys/stat.h>
 void pshome_snd_flush(ppu_context* c);

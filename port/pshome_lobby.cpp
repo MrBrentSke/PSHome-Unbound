@@ -298,15 +298,27 @@ struct Conn {
 extern "C" int pshome_lobby_start(void)
 {
     static const struct { uint16_t port; const char* name; } p[] = {{10071, "universe"}, {10075, "sign-in"}, {10078, "lobby"}, {ROOM_PORT, "room"}};
-    g_log = getenv("PSHOME_LOBBY_LOG") != nullptr; int up = 0;
+    g_log = getenv("PSHOME_LOBBY_LOG") != nullptr; int up = 0, tries = 0;
 #ifdef _WIN32
     WSADATA w; if (WSAStartup(MAKEWORD(2, 2), &w)) return 0;
 #endif
     for (auto& e : p) {
-        sock_t l = socket(AF_INET, SOCK_STREAM, 0); if (l == INVALID_SOCKET) continue;
-        int one = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, (const char*)&one, sizeof one);
-        sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(e.port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        if (bind(l, (sockaddr*)&a, sizeof a) || listen(l, 8)) { fprintf(stderr, "[lobby] port %u is in use by another program\n", e.port); sock_close(l); continue; }
+        /* A Home that is just closing still has them: wait for it. Windows would let two programs share a port, and the old one
+         * would get the calls; so that is the last resort. */
+        sock_t l = INVALID_SOCKET; sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(e.port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        for (;; tries++) {
+            l = socket(AF_INET, SOCK_STREAM, 0); if (l == INVALID_SOCKET) break;
+#ifdef _WIN32
+            const bool share = tries >= 32;
+#else
+            const bool share = true;
+#endif
+            int one = 1; if (share) setsockopt(l, SOL_SOCKET, SO_REUSEADDR, (const char*)&one, sizeof one);
+            if (!bind(l, (sockaddr*)&a, sizeof a) && !listen(l, 8)) break;
+            sock_close(l); l = INVALID_SOCKET; if (tries >= 34) break; if (!tries) fprintf(stderr, "[lobby] port %u is still in use; waiting\n", e.port);
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+        if (l == INVALID_SOCKET) { fprintf(stderr, "[lobby] port %u is in use by another program\n", e.port); continue; }
         up++;
         std::thread([l, name = e.name] {
             for (;;) {
